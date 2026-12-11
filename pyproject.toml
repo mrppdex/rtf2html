@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "word-rtf2html"
+version = "0.1.0"
+description = "RTF to HTML converter matching Microsoft Word's layout"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Erinview"}]
+dependencies = []
+
+[project.optional-dependencies]
+fonts = ["fonttools>=4.0"]
+
+[project.scripts]
+rtf2html = "rtf2html.cli:main"
+
+[tool.setuptools]
+packages = ["rtf2html"]
