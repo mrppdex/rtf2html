@@ -11,7 +11,7 @@ from . import convert
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="rtf2html",
-        description="Convert RTF to standalone HTML using Word-compatible layout.",
+        description="Convert RTF or DOCX to standalone HTML using Word-compatible layout.",
     )
     ap.add_argument("input", type=pathlib.Path)
     ap.add_argument("-o", "--output", type=pathlib.Path)

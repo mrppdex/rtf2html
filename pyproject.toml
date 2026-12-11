@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "word-rtf2html"
 version = "0.1.0"
-description = "RTF to HTML converter matching Microsoft Word's layout"
+description = "RTF/DOCX to HTML converter matching Microsoft Word layout"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}

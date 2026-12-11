@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 venv/
 probe/mine/
+probe/docx_mine/
 probe/out/*.fld/
 *.egg-info/
 build/

@@ -343,7 +343,7 @@ body.rtf-continuous .rtf-content { margin: 0 auto; }
         inner = []
         for k, p in enumerate(paras):
             cc = self._para_css(p)
-            content = self._render_para_inner(p) or "\u200b"
+            content = self._render_para_inner(p) or "<br>"
             inner.append(f'<div class="rtf-p" style="{cc}"{self._para_data(p)}>{content}</div>')
         return f'<div class="rtf-border-group" style="{";".join(css)}">{"".join(inner)}</div>'
 
@@ -360,7 +360,7 @@ body.rtf-continuous .rtf-content { margin: 0 auto; }
         css = self._para_css(p)
         inner = self._render_para_inner(p)
         if not inner:
-            inner = "\u200b"
+            inner = "<br>"
         cls = "rtf-p"
         if not p.items:
             cls += " rtf-empty"
@@ -733,7 +733,8 @@ body.rtf-continuous .rtf-content { margin: 0 auto; }
     # Images / shapes / fields
     # ------------------------------------------------------------------
     def _render_image(self, img: ImageItem) -> str:
-        if img.mime not in ("image/png", "image/jpeg", "image/gif", "image/webp"):
+        if img.mime not in ("image/png", "image/jpeg", "image/gif", "image/webp",
+                            "image/svg+xml"):
             w = pt(img.width_pt)
             h = pt(img.height_pt)
             return (f'<span class="rtf-unsupported-image" style="width:{w};height:{h};'

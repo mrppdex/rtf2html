@@ -1,15 +1,16 @@
 # word-rtf2html
 
-A standalone RTF → HTML converter that aims to reproduce **Microsoft Word for
-Mac's print-layout rendering** of an RTF document.
+A standalone **RTF and DOCX → HTML** converter that aims to reproduce
+**Microsoft Word for Mac's print-layout rendering** of a document.
 
-It is not a generic "RTF to semantic HTML" converter.  It models Word's
-paragraph, character, table, list, section, field and page layout rules and
-emits a self-contained HTML file with Word-metric CSS, embedded fonts and
-page sheets.
+It is not a generic "document to semantic HTML" converter.  It models Word's
+paragraph, character, table, list, section, field, drawing and page layout
+rules and emits a self-contained HTML file with Word-metric CSS, embedded fonts
+and page sheets.  RTF and DOCX share the same document model and renderer.
 
 ```
-python3 -m rtf2html document.rtf -o document.html
+python3 -m rtf2html document.docx -o document.html
+python3 -m rtf2html document.rtf  -o document.html
 ```
 
 The output has no external dependencies.  Microsoft Word is **not** required to
@@ -36,10 +37,14 @@ from Word 16.115.3 on macOS:
   of yellow over black is `#CCCC00`, not pure yellow.
 - Word's own HTML export adds `mso-*` properties that browsers ignore; copying
   it verbatim does not reproduce Word's appearance.
+- DOCX stores almost the same final formatting as RTF, but through a different
+  schema: style inheritance, `docDefaults`, theme fonts/colours, section
+  properties at the end of sections, and VML or DrawingML drawings.  The DOCX
+  importer resolves all of these into the same model as the RTF importer.
 
 The converter encodes the measured rules directly.  The `probe/` directory
-contains the differential test corpus and the Word-generated ground truth used
-to derive them.
+contains the differential test corpus and Word-generated ground truth for both
+formats.
 
 ## Usage
 
@@ -47,10 +52,11 @@ to derive them.
 # Install (optional; the package also runs from the checkout)
 pip install -e .
 
-# Convert
+# Convert (format is detected from the file/package signature)
+rtf2html input.docx                 # writes input.html next to the input
 rtf2html input.rtf                  # writes input.html next to the input
-python3 -m rtf2html input.rtf -o out.html
-rtf2html input.rtf --stdout > out.html
+python3 -m rtf2html input.docx -o out.html
+rtf2html input.docx --stdout > out.html
 ```
 
 Options:
@@ -85,6 +91,11 @@ text layout engine:
 - Inline images are embedded as data URIs.  WMF/EMF/PICT images are converted
   with ImageMagick when available.
 - Text boxes and simple shapes are absolutely positioned with Word's geometry.
+- DOCX: style inheritance (`docDefaults` → paragraph/character styles →
+  direct formatting), theme fonts and theme colours, table styles/cell margins,
+  `gridSpan`/`vMerge`, `numPr`/`numbering.xml` (including level overrides),
+  fields, hyperlinks, headers/footers, endnotes, VML and DrawingML images,
+  text boxes and alternate content.
 - Tracked insertions are blue/underlined; tracked deletions are shown inline
   with strikethrough.  (Word's All-Markup balloon view is not reproduced.)
 
@@ -104,34 +115,56 @@ rendering, in points):
 | styles (Word-saved RTF) | 0.01 | 1.37 | 0.18 | 0.30 |
 | 100-paragraph pagination (3 pages) | 0.00 | 0.00 | 0.50 | 0.50 |
 
-The test harness is `tools/word_export.py` (Word → HTML/PDF/RTF) and
+DOCX (Word re-saved the same corpus as `.docx` and rendered that file):
+
+| probe | median dx | max dx | median dy | max dy |
+| --- | ---: | ---: | ---: | ---: |
+| defaults | 0.00 | 0.00 | 0.63 | 0.72 |
+| paragraphs/spacing | 0.40 | 1.38 | 0.06 | 0.69 |
+| tables | 0.12 | 0.50 | 0.71 | 0.77 |
+| lists | 0.00 | 0.09 | 0.65 | 0.77 |
+| tabs | 0.00 | 0.74 | 0.68 | 0.77 |
+| sections (portrait/landscape) | 0.22 | 1.06 | 0.77 | 0.77 |
+| headers/footers/page fields | 0.52 | 1.40 | 0.52 | 0.52 |
+| fields/hyperlinks | 0.22 | 3.31 | 0.65 | 1.07 |
+| VML image / text box | 0.24 | 1.26 | 0.85 | 0.95 |
+| DrawingML inline image | 0.40 | 7.00 | 0.85 | 0.85 |
+| Word theme font (Aptos) | 0.00 | 0.00 | — | — |
+| 100-paragraph pagination (3 pages) | 1.04 | 1.88 | 0.66 | 1.16 |
+
+The test harness is `tools/word_export.py` (Word → HTML/PDF/RTF/DOCX) and
 `tools/measure.py` (word-level position comparison).  See `probe/` for the
 corpus.
 
 ## Known limitations
 
-- Paragraphs taller than a page are not split at line level; the page grows
-  instead.  Short paragraphs paginate at Word's boundaries (verified against
-  Word page counts).
+- Paragraphs taller than a page are not split at line level; page height grows
+  instead for such a paragraph.  Normal paragraphs paginate at Word's
+  boundaries (verified against Word page counts).
+- DOCX paragraph frames (`w:framePr`), math (OMML), comments, SmartArt,
+  charts and drawing canvases are not rendered.
+- DOCX headers/footers are reproduced for the default/first variants; Word's
+  even-page and title-page switching is not fully modelled.
+- Footnote/endnote text is emitted in a note area after the body rather than
+  pinned to the page containing the reference.
 - Word's track-changes balloon view, revision bars and balloons are not
   reproduced.  Inline insertion/deletion markup is emitted instead.
-- Footnotes are rendered in a footnote area after the body; they are not pinned
-  to the bottom of the page containing the reference.
 - Multi-column sections, page borders and page backgrounds are not rendered.
 - OLE objects, equations (OMML), charts, SmartArt and drawing canvases are not
-  rendered.  Inline `\pict` images and simple `\shp` text boxes are supported.
+  rendered.  Inline pictures and simple text boxes are supported.
 - Text wrapping around floating shapes is not implemented; shapes overlay text.
 - Missing fonts fall back to the closest generic family.  Word's document
   fonts (Calibri, Cambria, Aptos, ...) are embedded from the Word installation
   when found, so documents normally render with the same glyphs.
-- RTF features that Word itself ignores are generally ignored as well, but
-  malformed/hand-written RTF can differ from Word's permissive parser.
+- RTF/DOCX features that Word itself ignores are generally ignored as well, but
+  malformed/hand-written files can differ from Word's permissive parser.
 
 ## Design
 
 ```
-rtf2html/lexer.py    tokenizer and group tree
+rtf2html/lexer.py    RTF tokenizer and group tree
 rtf2html/parser.py   stateful RTF interpreter -> document model
+rtf2html/docx.py     OOXML package/style/theme/drawing -> document model
 rtf2html/model.py    paragraphs, runs, tables, lists, sections, fields
 rtf2html/render.py   HTML/CSS generator + pagination/tab layout JS
 rtf2html/fonts.py    Word font discovery and safe subsetting
@@ -144,6 +177,12 @@ paragraph properties are scoped by braces, `\pard` resets paragraph properties,
 `stylesheet`, `listtable`, `pict`, `shp`, `field`, headers/footers, footnotes)
 are parsed separately, and unknown destination groups are skipped as Word does.
 
+`rtf2html/docx.py` reads the OPC ZIP, resolves relationships, `docDefaults`,
+paragraph/character/table style chains, theme fonts/colours, `numbering.xml`,
+section `sectPr`/header/footer parts, endnotes/footnotes, fields, and VML or
+DrawingML drawings, then emits the same model.  This keeps all measured Word
+layout behaviour in one renderer.
+
 ## Verification
 
 ```bash
@@ -152,6 +191,10 @@ python3 tools/word_export.py probe/rtf probe/out --formats pdf,html
 
 # Normalized Word RTF (useful because Word writes direct formatting resets)
 python3 tools/word_export.py probe/rtf probe/wordrtf --formats rtf
+
+# DOCX corpus: Word's own DOCX writer, then Word rendering the DOCX to PDF
+python3 tools/word_export.py probe/rtf probe/docx --formats docx
+python3 tools/word_export.py probe/docx probe/docx_out --formats pdf
 
 # Convert with this package
 python3 - <<'PY'
